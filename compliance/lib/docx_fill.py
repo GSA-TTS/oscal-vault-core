@@ -28,9 +28,9 @@ from typing import Any, Dict, List, Tuple, Union
 
 from docx import Document
 from docx.table import Table
-from docxtpl import DocxTemplate
 
 from compliance.lib.docx_jinjafier import resolve_bindings
+from compliance.lib.docxtpl_fast import FastDocxTemplate
 from compliance.lib.heading_parser import Contract, load_contract
 from compliance.lib.instruction_anchors import find_instruction_anchors
 
@@ -163,7 +163,7 @@ def fill_template(
         ``filled_tags`` to tags the template actually consumes (extra
         context keys the template doesn't reference are not "filled").
     """
-    tpl = DocxTemplate(str(jinja_docx))
+    tpl = FastDocxTemplate(str(jinja_docx))
     tpl.render(context, autoescape=True)
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
