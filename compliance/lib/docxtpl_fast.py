@@ -34,5 +34,6 @@ class FastDocxTemplate(DocxTemplate):
         new_root = parse_xml((full[:start] + new_body + full[end:]).encode("utf-8"))
         self.docx._part._element = new_root
         self.docx._element = new_root
-        # python-docx caches the body proxy; drop it so it is rebuilt from new_root.
+        # python-docx caches the _Body proxy on Document.__body; reset it so it is rebuilt.
+        self.docx._Document__body = None
         self.docx.__dict__.pop("_body", None)

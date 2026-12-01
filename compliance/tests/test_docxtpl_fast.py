@@ -66,3 +66,17 @@ def test_fast_template_renders_body_edits_visible_to_python_docx(tmp_path):
     # The python-docx proxy must see the new body, not a stale cached one.
     assert tpl.docx.paragraphs[0].text == "Owner A & B"
     assert tpl.docx.tables[0].cell(0, 0).text == "x<y"
+
+
+def test_fast_template_invalidates_precached_body_proxy(tmp_path):
+    from jinja2 import Environment
+
+    template = _template(tmp_path / "t.docx")
+    tpl = FastDocxTemplate(str(template))
+    tpl.render_init()
+    assert tpl.docx.paragraphs[0].text == "Owner {{ owner }}"
+    xml_src = tpl.build_xml(_CONTEXT, Environment(autoescape=True))
+    tree = tpl.fix_tables(xml_src)
+    tpl.map_tree(tree)
+    assert tpl.docx.paragraphs[0].text == "Owner A & B"
+    assert tpl.docx.tables[0].cell(0, 0).text == "x<y"
