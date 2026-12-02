@@ -23,6 +23,29 @@ def _headers(table: Table) -> tuple[str, ...]:
     return tuple(_normalize(cell.text) for cell in table.rows[0].cells)
 
 
+_W_T = qn("w:t")
+
+
+def _squash(value: str) -> str:
+    return re.sub(r"\s+", "", value).casefold()
+
+
+def _may_match_headers(table: Table, expected_squashed: tuple[str, ...]) -> bool:
+    """Cheap necessary condition for ``_headers(table) == expected``.
+
+    python-docx cell proxies are costly to build for every row-0 cell of every
+    table. Every character of a cell's text is a ``w:t`` descendant of the row,
+    so each expected header, with whitespace removed, must occur in the
+    whitespace-free text of the row's ``w:t`` nodes. Tables failing this cannot
+    match; survivors still go through the exact ``_headers`` comparison.
+    """
+    rows = table._tbl.tr_lst
+    if not rows:
+        return False
+    row_text = _squash("".join(t.text or "" for t in rows[0].iter(_W_T)))
+    return all(header in row_text for header in expected_squashed)
+
+
 def _table_anchor(table: Table) -> str | None:
     caption = table._tbl.tblPr.find(qn("w:tblCaption"))
     return caption.get(qn("w:val")) if caption is not None else None
@@ -60,10 +83,11 @@ def _find_table(doc: DocxDocument, spec: NamedTableSpec) -> tuple[int, Table]:
     if len(anchored) > 1:
         raise ValueError(f"{spec.name}: duplicate semantic table anchors")
     expected = tuple(_normalize(value) for value in spec.headers)
+    expected_squashed = tuple(_squash(value) for value in expected)
     matches = [
         (index, table)
         for index, table in enumerate(doc.tables)
-        if table.rows and _headers(table) == expected
+        if _may_match_headers(table, expected_squashed) and _headers(table) == expected
     ]
     if len(matches) != 1:
         raise ValueError(

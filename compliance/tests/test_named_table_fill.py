@@ -107,3 +107,46 @@ def test_fill_named_table_rejects_vertical_merge_prototype(tmp_path):
 
     with pytest.raises(ValueError, match="vertical-merge"):
         fill_named_table(source, SPEC, [], tmp_path / "output.docx")
+
+
+def _legacy_find(doc, spec):
+    from compliance.lib.named_table_fill import _headers, _normalize
+
+    expected = tuple(_normalize(value) for value in spec.headers)
+    return [
+        index
+        for index, table in enumerate(doc.tables)
+        if table.rows and _headers(table) == expected
+    ]
+
+
+def test_find_table_prefilter_matches_exhaustive_scan(tmp_path):
+    from compliance.lib.named_table_fill import _find_table
+
+    document = docx.Document()
+    decoys = [
+        ("Other", "Columns"),
+        ("Name", "Different"),
+        ("Name",),
+        ("Name", "Description", "Extra"),
+    ]
+    for headers in decoys:
+        table = document.add_table(rows=2, cols=len(headers))
+        for index, header in enumerate(headers):
+            table.rows[0].cells[index].text = header
+    # Header split across runs, mixed case and extra whitespace.
+    target = document.add_table(rows=2, cols=2)
+    first = target.rows[0].cells[0].paragraphs[0]
+    first.add_run("Na")
+    first.add_run("me ")
+    second = target.rows[0].cells[1].paragraphs[0]
+    second.add_run("  DESCRIP")
+    second.add_run("TION\t")
+    document.add_table(rows=0, cols=2)
+    path = tmp_path / "multi.docx"
+    document.save(path)
+
+    doc = docx.Document(path)
+    index, _ = _find_table(doc, SPEC)
+    assert [index] == _legacy_find(doc, SPEC)
+    assert index == len(decoys)
