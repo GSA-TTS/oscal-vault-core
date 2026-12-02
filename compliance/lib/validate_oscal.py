@@ -16,6 +16,7 @@ API ingests. So the wrapper key doubles as the document-type discriminator.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
@@ -543,6 +544,40 @@ def _validate_control_identifiers(
     return errors
 
 
+_CONTROL_SCOPE_RE = re.compile(r"^([a-z]{2})-0*(\d+)(?:[.-]0*(\w+))*$")
+
+
+def _normalize_control_scope_token(token: str) -> str:
+    """Normalize a control or parameter prefix token to canonical OSCAL scope form.
+
+    Maps case, zero-padding, parenthesized enhancements, and hyphenated
+    enhancement separators into one comparable token (for example,
+    ``AC-2`` / ``ac-02`` -> ``ac-2`` and ``AC-2-1`` / ``AC-2(1)`` -> ``ac-2.1``).
+    """
+    text = (token or "").strip().lower()
+    text = re.sub(r"\((\w+)\)", r".\1", text)
+    if not _CONTROL_SCOPE_RE.match(text):
+        return text
+    family, rest = text.split("-", 1)
+    parts = [
+        re.sub(r"^0+(\d)", r"\1", part) for part in re.split(r"[.-]", rest) if part
+    ]
+    if not parts:
+        return text
+    base = f"{family}-{parts[0]}"
+    if len(parts) == 1:
+        return base
+    return f"{base}.{'.'.join(parts[1:])}"
+
+
+def _normalize_param_id_token(param_id: str) -> str:
+    """Normalize a ``param-id`` token for duplicate and scope comparisons."""
+    if "_" not in param_id:
+        return param_id.strip().lower()
+    prefix, suffix = param_id.split("_", 1)
+    return f"{_normalize_control_scope_token(prefix)}_{suffix.strip().lower()}"
+
+
 def _validate_set_parameters(
     set_parameters: Any, pointer: str, control_id: str
 ) -> List[str]:
@@ -554,7 +589,8 @@ def _validate_set_parameters(
     # A control enhancement's parameters are namespaced by the base control
     # (``ac-2.3_odp.01`` belongs to ``ac-2.3``, but ``ac-2_odp.01`` may legally
     # appear on ``ac-2.3`` when the enhancement sets a base-control parameter).
-    base_control = control_id.split(".", 1)[0]
+    norm_control = _normalize_control_scope_token(control_id)
+    base_control = norm_control.split(".", 1)[0]
     for index, parameter in enumerate(set_parameters):
         if not isinstance(parameter, dict):
             continue
@@ -563,15 +599,18 @@ def _validate_set_parameters(
         if not isinstance(param_id, str) or not param_id:
             errors.append(f"semantic: {param_pointer} has no param-id")
             continue
-        if param_id in seen:
+        norm_param_id = _normalize_param_id_token(param_id)
+        if norm_param_id in seen:
             errors.append(
                 f"semantic: duplicate param-id {param_id!r} at {param_pointer}"
             )
-        seen.add(param_id)
-        if not (
-            param_id.startswith(f"{control_id}_")
-            or param_id.startswith(f"{base_control}_")
-        ):
+        seen.add(norm_param_id)
+        param_scope = (
+            _normalize_control_scope_token(param_id.split("_", 1)[0])
+            if "_" in param_id
+            else ""
+        )
+        if param_scope not in {norm_control, base_control}:
             errors.append(
                 f"semantic: param-id {param_id!r} at {param_pointer} is not scoped "
                 f"to control-id {control_id!r}"

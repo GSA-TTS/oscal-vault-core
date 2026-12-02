@@ -306,6 +306,37 @@ def test_accepts_base_control_parameter_on_an_enhancement() -> None:
     assert result.valid, result.errors
 
 
+def test_accepts_uppercase_and_hyphenated_enhancement_param_ids() -> None:
+    """#99: uppercase and hyphenated enhancement param-ids match normalized control-ids."""
+    document = _semantic_document()
+    requirement = _requirement(document)
+    requirement["control-id"] = "ac-2.13"
+    requirement["statements"][0]["statement-id"] = "ac-2.13_smt.a"
+    requirement["set-parameters"] = [
+        {"param-id": "AC-2-13_prm_1", "values": ["monthly"]},
+        {"param-id": "AC-2_prm_2", "values": ["annually"]},
+        {"param-id": "ac-02_odp.01", "values": ["30 days"]},
+    ]
+
+    result = validate_oscal_document(document, semantic=True)
+
+    assert result.valid, result.errors
+
+
+def test_rejects_sibling_enhancement_parameter_mismatch() -> None:
+    """#99: normalization must not accept a sibling enhancement's parameter."""
+    document = _semantic_document()
+    requirement = _requirement(document)
+    requirement["control-id"] = "ac-2.1"
+    requirement["statements"][0]["statement-id"] = "ac-2.1_smt.a"
+    requirement["set-parameters"] = [{"param-id": "AC-2-2_prm_1", "values": ["x"]}]
+
+    result = validate_oscal_document(document, semantic=True)
+
+    assert not result.valid
+    assert any("is not scoped to control-id" in error for error in result.errors)
+
+
 def test_rejects_requirement_without_a_control_id() -> None:
     document = _semantic_document()
     requirement = _requirement(document)
