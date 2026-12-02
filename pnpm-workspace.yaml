@@ -1,2 +1,6 @@
 # Dependency installation must never execute lifecycle scripts implicitly.
 ignoreScripts: true
+
+# jsdom accepts ws ^8.18.0; require the patched release for GHSA-37g9-w4hg-h9qr.
+overrides:
+  ws: 8.23.1
