@@ -5,6 +5,10 @@
 **Deciders:** Project maintainers (review pending); AI-assisted draft
 **Builds on:** [ADR-035](ADR-035-gsa-assessment-engine-and-adapter-boundary.md)
 
+> **CR26.v33 update:** FedRAMP refactored Class A on 2026-12-03 into profile-specific rules and
+> indicators. The implementation derives its catalog from the vendored CR26.v33 profile export,
+> pinned by SHA-256, rather than from the former mandatory/recommended/optional lists.
+
 ## Context
 
 FedRAMP Consolidated Rules for 2026 define a 20x Program path with Class A certification
@@ -26,7 +30,8 @@ same pattern for the 20x Class A package.
   system adapter emits. It is defined by this repository, not by FedRAMP.
 - `compliance/lib/fedramp_20x.py` checks the rule catalog (Class A MUST, SHOULD and MAY rules
   from the 20x certification ruleset), the application-time conditions above, and builds the
-  FRC-CSO-PKG overview. The overview is validated against the vendored FedRAMP schema.
+  FRC-CSO-PKG overview. The overview is validated against the vendored FedRAMP schema. The
+  current catalog is derived from the pinned CR26.v33 Class A profile export.
 - `compliance/scripts/build_fedramp_20x.py` writes the overview JSON and a Markdown readiness
   report to the workspace (ADR-028). `--check` detects drift; `--strict` gates on readiness.
 - Findings are blockers (MUST rules, application conditions, overview schema) or advisories
@@ -36,9 +41,12 @@ same pattern for the 20x Class A package.
 
 ## Consequences
 
-- A system can check Class A readiness offline and reproducibly.
+- A system can check package structure and the current pinned Class A profile offline and
+  reproducibly.
 - The rule catalog is a snapshot of the 2026 consolidated rules. It must be re-synced when
   FedRAMP publishes changes; the catalog is in one place (`CATALOG` in `fedramp_20x.py`).
+  The CR26.v33 profile is pinned by SHA-256; a new profile release requires an explicit review,
+  pin update, and test update.
 - Class A-only scope: Class B through D rules are not in the catalog.
 - Summary length (80 characters) and artifact presence are proxies for "sufficiently detailed",
   not a judgment of the content.

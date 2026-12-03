@@ -33,7 +33,9 @@ OVERVIEW_SCHEMA = (
 COMMON_SCHEMA = SCHEMA_DIR / "fedramp-common-definitions-schema-2026-06-24.json"
 
 MUST = "MUST"
+MUST_NOT = "MUST NOT"
 SHOULD = "SHOULD"
+SHOULD_NOT = "SHOULD NOT"
 MAY = "MAY"
 MIN_SUMMARY_CHARS = 80
 APPLICATION_WINDOW_DAYS = 7
@@ -43,70 +45,82 @@ DISCLAIMER = (
     "FedRAMP determination and not a certification; the provider attests accountability "
     "for the package (FRC-CSO-MRA)."
 )
+RULES_PROFILE = (
+    SCHEMA_DIR / "fedramp-providers-20x-class-a-rules-cr26-v33-2026-12-03.json"
+)
+RULES_BASELINE = "CR26.v33"
+RULES_RELEASED = "2026-12-03"
+RULES_PROFILE_SHA256 = (
+    "e13a0a389274f6616732b6b84d929394b566b5ff6b957f972ad8cdd7627b9f7a"
+)
+REQUIRED_KSI_COUNT = 3
+OPTIONAL_KSI_REQUIRED = 5
 
-# Rule ID -> (requirement level, title). Class A applicable rules from the FedRAMP Consolidated
-# Rules for 2026, 20x certification ruleset. Scoped to Class A; Class B-D-only rules are omitted.
-CATALOG: dict[str, tuple[str, str]] = {
-    "FRC-CSO-FCP": (MUST, "FedRAMP Certification Profile"),
-    "FRC-CSO-PKG": (MUST, "FedRAMP Certification Package"),
-    "FRC-CSO-JSN": (MUST, "FedRAMP JSON Schemas"),
-    "FRC-CSO-MRA": (MUST, "Maintain Responsibility and Accountability"),
-    "FRC-CSO-POP": (MUST, "Pick One Program Certification Type"),
-    "FRC-CLA-ASF": (MUST, "Approved Alternative Security Frameworks"),
-    "FRC-CLA-EAM": (MUST, "External Assessment Materials"),
-    "FRC-APP-MLF": (MUST, "Marketplace Listing First"),
-    "FRC-APP-AFC": (MUST, "Applying for FedRAMP Certification"),
-    "FRC-APP-FCP": (MUST, "Fresh FedRAMP Certification Package"),
-    "FRC-APP-NTP": (MUST, "No Third-Party Applicants"),
-    "MAS-CSO-IIR": (MUST, "Identify Information Resources"),
-    "CDS-CSO-PUB": (MUST, "Public Information"),
-    "CDS-CSO-UTC": (MUST, "Use Trust Centers"),
-    "CDS-UTC-AAD": (MUST, "Agency Access Denial"),
-    "AFC-CSO-INB": (MUST, "Maintain a FedRAMP Security Inbox"),
-    "AFC-CSO-RCV": (MUST, "Receive Email Without Disruption"),
-    "AFC-CSO-CRA": (MUST, "Complete Required Actions"),
-    "IEC-CSO-EFR": (MUST, "Evaluate FedRAMP Reportability"),
-    "IEC-CSO-FIR": (MUST, "Final Incident Report"),
-    "VDR-CSO-DET": (MUST, "Vulnerability Detection"),
-    "CCM-OCR-AVL": (MUST, "Report Availability"),
-    "CCM-OCR-NRD": (MUST, "Next Report Date"),
-    "IVV-CSX-AIA": (MUST, "Annual Independent Assessments for 20x"),
-    "SDR-CSX-KSI": (MUST, "Key Security Indicators"),
-    "KSI-CMT-LMC": (MUST, "Logging Changes"),
-    "KSI-CNA-RNT": (MUST, "Restricting Network Traffic"),
-    "KSI-CED-RAT": (MUST, "Reviewing All Training"),
-    "KSI-IAM-AAM": (MUST, "Automating Account Management"),
-    "KSI-IAM-APM": (MUST, "Adopting Passwordless Methods"),
-    "KSI-INR-RIR": (MUST, "Reviewing Incident Response Procedures"),
-    "KSI-SVC-SIN": (MUST, "Securing Information"),
-    "CDS-CSO-AVR": (SHOULD, "Availability Reporting"),
-    "CPO-CSX-CPM": (SHOULD, "Certification Package Maintenance for 20x"),
-    "IEC-CSO-IIR": (SHOULD, "Initial Incident Report"),
-    "IEC-CSO-OIR": (SHOULD, "Ongoing Incident Reports"),
-    "VDR-TFR-MVX": (SHOULD, "Persistent Machine Verification and Validation for 20x"),
-    "VDR-TFR-PCD": (SHOULD, "Persistently Complete Detection"),
-    "VDR-TFR-PDD": (SHOULD, "Persistent Drift Detection"),
-    "VDR-TFR-PSD": (SHOULD, "Persistent Sample Detection"),
-    "VDR-TFR-PVR": (SHOULD, "Mitigation and Remediation Expectations"),
-    "VER-TFR-EVU": (SHOULD, "Evaluate Vulnerabilities Quickly"),
-    "FRC-CSX-MAS": (SHOULD, "Application within MAS"),
-    "CCM-QTR-MTG": (MAY, "Quarterly Review Meeting"),
-    "CDS-CSO-PSM": (MAY, "Per-Service Certification Materials"),
-    "CMU-CSO-UVM": (MAY, "Using Validated Cryptographic Modules"),
-    "FRC-APP-FIA": (MAY, "Fresh Independent Assessment"),
-    "FRC-APP-USA": (MAY, "Updating Stale Assessments"),
-    "FRC-CLA-IVV": (MAY, "Optional Independent Verification and Validation"),
-    "FRC-CSX-VVK": (
-        MAY,
-        "Automated Verification and Validation of Key Security Indicators",
-    ),
-    "FRC-CSX-VVR": (MAY, "Automated Verification and Validation of FedRAMP Rules"),
-    "IVV-CSO-FIA": (MAY, "FedRAMP Independent Assessments"),
-    "SDR-CSX-KMT": (MAY, "Key Security Indicator Metrics"),
-    "VER-TFR-IRI": (MAY, "Internet-Reachable Incidents"),
-    "VER-TFR-MRH": (MAY, "Historical Activity"),
-    "VER-TFR-NRI": (MAY, "Non-Internet-Reachable Incidents"),
-}
+
+def _profile_rules(value: Any) -> list[tuple[str, str, str]]:
+    """Extract Class A rules and indicators from FedRAMP's profile-specific export."""
+    found: dict[str, tuple[str, str]] = {}
+
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            for key, child in node.items():
+                if (
+                    isinstance(child, dict)
+                    and isinstance(child.get("name"), str)
+                    and isinstance(child.get("statement"), str)
+                    and child.get("force") in {MUST, MUST_NOT, SHOULD, SHOULD_NOT, MAY}
+                    and key.count("-") >= 2
+                ):
+                    found[key] = (child["force"], child["name"])
+                walk(child)
+        elif isinstance(node, list):
+            for child in node:
+                walk(child)
+
+    walk(value)
+    return [(rule_id, *found[rule_id]) for rule_id in sorted(found)]
+
+
+def _load_catalog() -> dict[str, tuple[str, str]]:
+    """Load the pinned, profile-specific CR26 Class A rule catalog."""
+    import hashlib
+
+    text = RULES_PROFILE.read_bytes()
+    digest = hashlib.sha256(text).hexdigest()
+    if digest != RULES_PROFILE_SHA256:
+        raise RuntimeError(
+            f"FedRAMP Class A rules profile digest mismatch: expected "
+            f"{RULES_PROFILE_SHA256}, got {digest}"
+        )
+    profile = json.loads(text)
+    info = profile.get("info", {})
+    if info.get("version") != "33" or info.get("last_updated") != RULES_RELEASED:
+        raise RuntimeError("unexpected FedRAMP Class A rules profile version")
+    catalog = {
+        rule_id: (force, title) for rule_id, force, title in _profile_rules(profile)
+    }
+    if len(catalog) != 117:
+        raise RuntimeError(
+            f"unexpected FedRAMP Class A profile rule count: {len(catalog)}"
+        )
+    return catalog
+
+
+# Profile-specific Class A rules and Key Security Indicators, derived from the pinned
+# FedRAMP CR26.v33 export rather than a hand-maintained subset.
+CATALOG = _load_catalog()
+REQUIRED_KSIS = frozenset(
+    rule_id
+    for rule_id, (force, _) in CATALOG.items()
+    if rule_id.startswith("KSI-") and force == MUST
+)
+OPTIONAL_KSIS = frozenset(
+    rule_id
+    for rule_id, (force, _) in CATALOG.items()
+    if rule_id.startswith("KSI-") and force == MAY
+)
+MANDATORY_FORCES = frozenset({MUST, MUST_NOT})
+RECOMMENDED_FORCES = frozenset({SHOULD, SHOULD_NOT})
 
 # Materials FRC-CLA-EAM requires per alternative framework. FedRAMP Rev5 is covered by the
 # FedRAMP Ready materials row, the only Rev5 path the rule names.
@@ -264,22 +278,22 @@ def _rule_findings(data: dict[str, Any]) -> tuple[list[dict], list[dict]]:
         resp = rules.get(rid)
         if resp is None or resp["status"] == "not_addressed":
             message = f"{rid} ({title}) is not addressed"
-            if level == MUST:
+            if level in MANDATORY_FORCES:
                 blockers.append(_finding("C20-MUST", BLOCKER, rid, message))
-            elif level == SHOULD:
+            elif level in RECOMMENDED_FORCES:
                 advisories.append(_finding("C20-SHD", ADVISORY, rid, message))
             continue
-        if level == MUST and resp["status"] == "not_applicable":
+        if level in MANDATORY_FORCES and resp["status"] == "not_applicable":
             blockers.append(
                 _finding(
                     "C20-NA",
                     BLOCKER,
                     rid,
-                    f"{rid} ({title}) is a MUST rule and cannot be marked not applicable",
+                    f"{rid} ({title}) is a {level} rule and cannot be marked not applicable",
                 )
             )
             continue
-        if level != MUST or resp["status"] != "addressed":
+        if level not in MANDATORY_FORCES or resp["status"] != "addressed":
             continue
         if len(resp.get("summary", "")) < MIN_SUMMARY_CHARS:
             blockers.append(
@@ -300,6 +314,22 @@ def _rule_findings(data: dict[str, Any]) -> tuple[list[dict], list[dict]]:
                     f"{rid} lists no artifacts or information mapping",
                 )
             )
+    selected_optional_ksis = sorted(
+        rule_id
+        for rule_id in OPTIONAL_KSIS
+        if rules.get(rule_id, {}).get("status") == "addressed"
+    )
+    if len(selected_optional_ksis) < OPTIONAL_KSI_REQUIRED:
+        blockers.append(
+            _finding(
+                "C20-KSI",
+                BLOCKER,
+                "FRC-CLA-KSI",
+                f"Class A requires all {REQUIRED_KSI_COUNT} required Key Security Indicators "
+                f"and {OPTIONAL_KSI_REQUIRED} optional indicators; only "
+                f"{len(selected_optional_ksis)} optional indicators are addressed",
+            )
+        )
     return blockers, advisories
 
 

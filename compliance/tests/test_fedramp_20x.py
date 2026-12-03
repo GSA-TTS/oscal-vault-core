@@ -20,7 +20,7 @@ LONG = "Decision: the control is implemented by the platform, evidenced by the l
 def rules_all_addressed() -> dict:
     rules = {}
     for rid, (level, _title) in f.CATALOG.items():
-        if level == f.MUST:
+        if level in f.MANDATORY_FORCES:
             rules[rid] = {
                 "status": "addressed",
                 "summary": LONG,
@@ -28,6 +28,12 @@ def rules_all_addressed() -> dict:
             }
         else:
             rules[rid] = {"status": "not_addressed"}
+    for rid in sorted(f.OPTIONAL_KSIS)[: f.OPTIONAL_KSI_REQUIRED]:
+        rules[rid] = {
+            "status": "addressed",
+            "summary": LONG,
+            "artifacts": ["ART-1"],
+        }
     return rules
 
 
@@ -79,13 +85,22 @@ def ids(findings: list[dict]) -> set[str]:
     return {x["code"] for x in findings}
 
 
-def test_ready_package_has_no_blockers() -> None:
+def test_ready_package_uses_current_profile_catalog() -> None:
     result = f.assess(package())
     assert result["attestation"]["readiness"] == "READY_TO_APPLY"
     assert result["summary"]["blockers"] == 0
-    assert result["summary"]["rules_addressed"] == sum(
-        1 for lvl, _ in f.CATALOG.values() if lvl == f.MUST
+    assert (
+        result["summary"]["rules_addressed"]
+        == sum(1 for lvl, _ in f.CATALOG.values() if lvl in f.MANDATORY_FORCES)
+        + f.OPTIONAL_KSI_REQUIRED
     )
+
+
+def test_current_profile_catalog_is_pinned_and_complete() -> None:
+    assert f.RULES_BASELINE == "CR26.v33"
+    assert len(f.CATALOG) == 117
+    assert f.REQUIRED_KSIS == {"KSI-CMT-LMC", "KSI-CNA-RNT", "KSI-SVC-SIN"}
+    assert len(f.OPTIONAL_KSIS) == 43
 
 
 def test_attestation_fields_are_never_filled() -> None:
@@ -96,12 +111,12 @@ def test_attestation_fields_are_never_filled() -> None:
 
 def test_missing_must_rule_is_a_blocker_and_should_is_advisory() -> None:
     data = package()
-    data["rules"]["KSI-IAM-APM"] = {"status": "not_addressed"}
+    data["rules"]["FRC-CSO-PKG"] = {"status": "not_addressed"}
     data["rules"]["VDR-TFR-PCD"] = {"status": "not_addressed"}
     result = f.assess(data)
     blockers = {x["rule"] for x in result["findings"] if x["severity"] == "blocker"}
     advisories = {x["rule"] for x in result["findings"] if x["severity"] == "advisory"}
-    assert "KSI-IAM-APM" in blockers
+    assert "FRC-CSO-PKG" in blockers
     assert "VDR-TFR-PCD" in advisories
     assert result["attestation"]["readiness"] == "NOT_READY"
 
@@ -110,6 +125,13 @@ def test_must_rule_marked_not_applicable_is_rejected() -> None:
     data = package()
     data["rules"]["FRC-CSO-PKG"]["status"] = "not_applicable"
     assert "C20-NA" in ids(f.assess(data)["findings"])
+
+
+def test_class_a_requires_five_optional_key_security_indicators() -> None:
+    data = package()
+    for rid in f.OPTIONAL_KSIS:
+        data["rules"][rid] = {"status": "not_addressed"}
+    assert "C20-KSI" in ids(f.assess(data)["findings"])
 
 
 def test_summary_too_short_or_no_artifacts_is_a_blocker() -> None:
