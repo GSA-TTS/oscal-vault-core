@@ -619,6 +619,17 @@
             "type": "string"
           }
         },
+        "inherited_provider": {
+          "type": "string",
+          "description": "Provider name recovered from the source document's Control Origination line (the inherited_from wikilink is unchanged)."
+        },
+        "hybrid_providers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Hybrid provider names recovered from the source document (hybrid_systems is unchanged)."
+        },
         "exportable": {
           "type": "boolean",
           "default": false
@@ -879,6 +890,12 @@
         },
         "authorizing_official": {
           "type": "string"
+        },
+        "information_types": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
         },
         "components": {
           "type": "array",
