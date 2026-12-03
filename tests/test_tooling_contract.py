@@ -61,4 +61,12 @@ def test_ci_uses_sha_pinned_mise_and_local_verify():
         step.get("uses") == "jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785"
         for step in steps
     )
-    assert any(step.get("run") == "mise run verify" for step in steps)
+    # CI runs the gates of `mise run verify` as separate named steps so a failure
+    # points at one gate. They must stay equal to the verify task's dependencies.
+    ran = {
+        step["run"].removeprefix("mise run ")
+        for step in steps
+        if step.get("run", "").startswith("mise run ")
+    }
+    tasks = tomllib.loads((ROOT / "mise.toml").read_text())["tasks"]
+    assert set(tasks["verify"]["depends"]) <= ran or "verify" in ran

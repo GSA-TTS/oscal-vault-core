@@ -20,5 +20,13 @@ jobs:
       - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
         with:
           cache: false
-      - run: mise run setup
-      - run: mise run verify
+      - name: Install locked dependencies
+        run: mise run setup
+      - name: Lint and format check
+        run: mise run lint
+      - name: Dependency audit
+        run: mise run audit
+      - name: Secret and workflow security checks
+        run: mise run security
+      - name: Test and validate Mermaid blocks
+        run: mise run test

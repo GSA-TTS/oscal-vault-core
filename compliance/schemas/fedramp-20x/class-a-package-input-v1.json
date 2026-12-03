@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gsa.gov/oscal-vault/fedramp-20x/class-a-package-input-v1.json",
+  "title": "Neutral per-system input for the FedRAMP 20x Class A package builder",
+  "description": "Emitted by a small adapter that lives in the system repository. Service fields are validated again against the vendored FedRAMP overview schema after mapping.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "as_of",
+    "system",
+    "service",
+    "alternative_framework",
+    "package_validated_on",
+    "marketplace_listed",
+    "rules"
+  ],
+  "$defs": {
+    "date": {"type": "string", "format": "date"},
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository_type", "url", "repository_description", "authentication_required"],
+      "properties": {
+        "repository_type": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+        "url": {"type": "string", "format": "uri"},
+        "repository_description": {"type": "string", "minLength": 1},
+        "authentication_required": {"type": "boolean"},
+        "access_request_instructions": {"type": "string"}
+      }
+    },
+    "contact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contact_type"],
+      "properties": {
+        "contact_type": {"type": "string"},
+        "contact_name": {"type": "string"},
+        "contact_email": {"type": "string"},
+        "contact_phone": {"type": "string"}
+      }
+    }
+  },
+  "properties": {
+    "schema_version": {"const": 1},
+    "as_of": {"$ref": "#/$defs/date", "description": "Date the package is assessed against. Required so output is deterministic."},
+    "system": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slug"],
+      "properties": {
+        "slug": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$"}
+      }
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fedramp_package_id",
+        "provider_name",
+        "service_name",
+        "service_acronym",
+        "service_description",
+        "website",
+        "logo_url",
+        "service_models",
+        "deployment_model",
+        "next_ongoing_certification_report_date",
+        "contacts"
+      ],
+      "properties": {
+        "fedramp_package_id": {"type": "string", "minLength": 1},
+        "uei_number": {"type": "string"},
+        "provider_name": {"type": "string", "minLength": 1},
+        "service_name": {"type": "string", "minLength": 1},
+        "service_acronym": {"type": "string", "minLength": 1},
+        "service_description": {"type": "string", "minLength": 1},
+        "website": {"type": "string", "format": "uri"},
+        "logo_url": {"type": "string", "format": "uri", "description": "Must end in an image extension (png, jpg, svg, ...)."},
+        "service_models": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+        "deployment_model": {"type": "string"},
+        "business_categories": {"type": "array", "items": {"type": "string"}},
+        "trust_center": {"$ref": "#/$defs/repository"},
+        "secure_configuration_guidance": {"$ref": "#/$defs/repository"},
+        "additional_repositories": {"type": "array", "items": {"$ref": "#/$defs/repository"}},
+        "next_ongoing_certification_report_date": {"$ref": "#/$defs/date"},
+        "contacts": {"type": "array", "items": {"$ref": "#/$defs/contact"}, "minItems": 2},
+        "assessor": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "assessor_id"],
+          "properties": {
+            "name": {"type": "string", "minLength": 1},
+            "assessor_id": {"type": "string", "pattern": "^[0-9]{6}$"}
+          }
+        }
+      }
+    },
+    "alternative_framework": {
+      "type": "object",
+      "description": "Equivalent certification used for FRC-CLA-ASF. Materials are keyed as FRC-CLA-EAM requires; values are document titles or locators, not URLs.",
+      "additionalProperties": false,
+      "required": ["name", "completed_on", "materials"],
+      "properties": {
+        "name": {"enum": ["FedRAMP Rev5", "SOC 2 Type II", "GovRAMP"]},
+        "completed_on": {"$ref": "#/$defs/date"},
+        "materials": {
+          "type": "object",
+          "additionalProperties": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "package_validated_on": {"$ref": "#/$defs/date", "description": "Date the provider last verified and validated the package (FRC-APP-FCP)."},
+    "marketplace_listed": {"type": "boolean"},
+    "rules": {
+      "type": "object",
+      "description": "Provider response per rule ID (for example FRC-CSO-PKG). Keys are checked against the Class A catalog.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status"],
+        "properties": {
+          "status": {"enum": ["addressed", "not_addressed", "not_applicable"]},
+          "summary": {"type": "string"},
+          "artifacts": {"type": "array", "items": {"type": "string", "minLength": 1}}
+        }
+      }
+    }
+  }
+}
