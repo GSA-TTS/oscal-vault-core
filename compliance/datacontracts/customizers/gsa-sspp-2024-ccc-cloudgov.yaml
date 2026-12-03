@@ -1,0 +1,89 @@
+id: gsa-sspp-2024-ccc-cloudgov
+version: "1.0.0"
+title: "GSA Rev 5 SSPP Template (10-16-2024 CCC / cloud.gov Working Draft)"
+description: >-
+  Declarative customizer profile for GSA 10-16-2024 Low/Moderate/High SSPP
+  working-draft .docx packages (including the CCC-cloud.gov variant) where:
+  (1) CIS control tables embed a pre-"Describe how" CCC/provider responsibility row,
+  (2) Control Origination lines use "Common Control Provided by <Provider>" and
+      "Hybrid Control with <Provider>",
+  (3) Chapters 1-12 working drafts remove blue #0070C0 instruction blocks and add
+      Heading 3 subsections under Network Architecture / Data Flow / System Environment,
+  (4) ODP bracket values span multiple paragraphs or exceed 400 characters and map
+      positionally to NIST SP 800-53 Rev 5 catalog placeholders.
+
+match:
+  min_pre_describe_tables: 10
+  pre_describe_row_prefixes:
+    - "cloud.gov:"
+    - "cloud-gov:"
+    - "gsa ociso:"
+    - "gsa oma:"
+    - "gsa privacy office:"
+  origination_line_prefixes:
+    - "common control provided by"
+    - "hybrid control with"
+
+front_matter_rules:
+  system_name_stubs:
+    - "System Name"
+    - "Untitled System"
+  system_identity_first_cell: "Information System Name:"
+  impacts_headers:
+    - "Security Objective"
+    - "Impact Level"
+  information_types_headers:
+    - "Information Type"
+    - "Confidentiality"
+    - "Integrity"
+    - "Availability"
+  operational_status_first_cell: "System Operational Status"
+  prepared_by_first_cell: "Organization Name"
+  contact_table_first_cell: "Name"
+  contact_occurrence_roles:
+    - role_id: "system-owner"
+      title: "System Owner"
+    - role_id: "authorizing-official"
+      title: "Authorizing Official"
+    - role_id: "information-system-security-manager"
+      title: "Information System Security Manager"
+    - role_id: "information-system-security-officer"
+      title: "Information System Security Officer"
+    - role_id: "contact"
+      title: "Designated Contact"
+    - role_id: "contact"
+      title: "Designated Contact"
+
+cis_table_rules:
+  describe_row_markers:
+    - "describe how"
+    - "what is the solution"
+  preserve_multiline_statements: true
+  route_pre_describe_row_to_guidance: true
+  origination_patterns:
+    inherited_from_regex: "inherited\\s+from:?\\s*(.+)"
+    common_control_provider_regex: "common\\s+control\\s+provided\\s+by:?\\s*(.+)"
+    hybrid_with_regex: "(?:shared\\s+between|hybrid\\s+control\\s+with:?)\\s+(.+?)(?:;|\\)|$)"
+    ignored_placeholders:
+      - "[enter system’s name]"
+      - "[enter system's name]"
+      - "[list system(s) providing common portion(s)]"
+      - "[list systems]"
+      - "the common control catalog (ccc)"
+      - "common control catalog (ccc)"
+
+parameter_rules:
+  max_bracket_length: 3000
+  join_pre_table_paragraphs: true
+  align_catalog_placeholder_ids: true
+
+section_and_diagram_rules:
+  truncate_system_environment_before_headings:
+    - "Asset Inventory"
+    - "External Services"
+    - "Software Inventory"
+    - "Data Flow"
+  diagram_parent_headings:
+    - "Network Architecture"
+    - "Data Flow"
+  figure_caption_regex: "^Figure\\s+\\d"

@@ -411,6 +411,11 @@ def main() -> int:
         "--instruction-policy",
         help="Versioned instruction disposition policy for DOCX guidance notes",
     )
+    parser.add_argument(
+        "--customizer",
+        default="auto",
+        help="Declarative DOCX customizer profile ('auto', 'none', or profile id/path)",
+    )
     args = parser.parse_args()
 
     if args.docx:
@@ -497,6 +502,32 @@ def main() -> int:
                 file=sys.stderr,
             )
 
+    customizer_profile = None
+    if args.docx and args.customizer != "none":
+        from compliance.lib.docx_customizer import (
+            apply_post_build_customizations,
+            apply_pre_build_customizations,
+            detect_customizer,
+            load_customizer_profile,
+        )
+
+        customizer_profile = (
+            detect_customizer(args.docx)
+            if args.customizer == "auto"
+            else load_customizer_profile(args.customizer)
+        )
+        if customizer_profile:
+            control_params, fips199_data = apply_pre_build_customizations(
+                args.docx,
+                oscal_ssp,
+                control_params,
+                narrative,
+                control_guidance,
+                fips199_data,
+                profile=customizer_profile,
+            )
+            _apply_overrides(oscal_ssp, args)
+
     notes = build_vault(
         oscal_ssp,
         plan_id=args.plan_id,
@@ -512,6 +543,8 @@ def main() -> int:
         control_guidance=control_guidance,
         section_guidance=section_guidance,
     )
+    if customizer_profile:
+        notes = apply_post_build_customizations(notes, oscal_ssp)
 
     try:
         vault_dir = guard_output(args.vault, allow_in_core=args.allow_write_in_core)
