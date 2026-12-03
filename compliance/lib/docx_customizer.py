@@ -172,6 +172,7 @@ def _parse_origination_cell(
             if (
                 key == "service_provider_corporate"
                 and "common control catalog" in no_parens
+                and rules.get("ccc_inherited_is_corporate", True) is False
             ):
                 continue
             if re.search(pat, no_parens, re.IGNORECASE):
@@ -320,6 +321,10 @@ def _extract_custom_parameters(
                 pid = pm.group(1).strip()
                 if pid not in cat_pids:
                     cat_pids.append(pid)
+        # Catalog ids mix ``_odp.NN`` and ``_prm_N`` styles (e.g. ac-1_prm_1 next to
+        # ac-01_odp.03). Aligning to them is what lets the filled values substitute
+        # into the catalog statement text, so mixed styles within a control are
+        # expected; only align when every placeholder has a value.
         use_cat = align_ids and len(vals) == len(cat_pids)
         out[cid] = [
             CustomControlParameter(
@@ -427,9 +432,9 @@ def _inject_org_party(metadata: dict[str, Any], org_name: str) -> None:
 def _inject_contact_parties(
     metadata: dict[str, Any], tables: list[Table], profile: dict[str, Any]
 ) -> None:
-    role_specs = (profile.get("front_matter_rules") or {}).get(
-        "contact_occurrence_roles"
-    ) or []
+    front_rules = profile.get("front_matter_rules") or {}
+    role_specs = front_rules.get("contact_occurrence_roles") or []
+    party_type = front_rules.get("contact_party_type", "person")
     parties = metadata.setdefault("parties", [])
     roles = metadata.setdefault("roles", [])
     resp_parties = metadata.setdefault("responsible-parties", [])
@@ -452,7 +457,7 @@ def _inject_contact_parties(
         puuid = str(uuid.uuid5(_NS, f"party:{name}:{rid}"))
         party: dict[str, Any] = {
             "uuid": puuid,
-            "type": "organization",
+            "type": party_type,
             "name": name,
             "role-ids": [rid],
         }
@@ -542,10 +547,12 @@ def apply_post_build_customizations(
             if req:
                 inh = req.get("_customizer_inherited_from")
                 hyb = req.get("_customizer_hybrid_systems")
+                # ``inherited_from`` / ``hybrid_systems`` stay core's wikilinks; the
+                # provider names recovered from the document go in their own fields.
                 if inh:
-                    fm["inherited_from"] = inh
+                    fm["inherited_provider"] = inh
                 if hyb:
-                    fm["hybrid_systems"] = list(hyb)
+                    fm["hybrid_providers"] = list(hyb)
             # Ensure multi-line describe prompts inside Template guidance stay quoted
             if note.body and "> [!note]- Template guidance" in note.body:
                 note.body = _fix_guidance_blockquote(note.body)

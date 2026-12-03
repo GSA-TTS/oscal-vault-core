@@ -517,6 +517,11 @@ def main() -> int:
             else load_customizer_profile(args.customizer)
         )
         if customizer_profile:
+            print(
+                f"customizer: applying profile {customizer_profile.get('id')!r} "
+                f"v{customizer_profile.get('version')} (--customizer none to disable)",
+                file=sys.stderr,
+            )
             control_params, fips199_data = apply_pre_build_customizations(
                 args.docx,
                 oscal_ssp,

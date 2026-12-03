@@ -40,6 +40,9 @@ front_matter_rules:
   operational_status_first_cell: "System Operational Status"
   prepared_by_first_cell: "Organization Name"
   contact_table_first_cell: "Name"
+  # Named contacts are people. Core only writes Organization notes for
+  # organization-typed parties, so a person never becomes an org note.
+  contact_party_type: person
   contact_occurrence_roles:
     - role_id: "system-owner"
       title: "System Owner"
@@ -63,6 +66,9 @@ cis_table_rules:
   origination_patterns:
     inherited_from_regex: "inherited\\s+from:?\\s*(.+)"
     common_control_provider_regex: "common\\s+control\\s+provided\\s+by:?\\s*(.+)"
+    # "Inherited from the Common Control Catalog" keeps core's flags
+    # (inherited + service-provider-corporate), as fismatic reports them.
+    ccc_inherited_is_corporate: true
     hybrid_with_regex: "(?:shared\\s+between|hybrid\\s+control\\s+with:?)\\s+(.+?)(?:;|\\)|$)"
     ignored_placeholders:
       - "[enter system’s name]"

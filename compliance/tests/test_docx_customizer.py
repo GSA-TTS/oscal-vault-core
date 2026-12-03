@@ -173,7 +173,10 @@ def test_customizer_separates_pre_describe_row_and_preserves_multiline_prose(tmp
     assert sys_note.frontmatter["security_objective_availability"] == "low"
 
     ctrl_note = next(n for n in notes if n.frontmatter.get("control_id") == "AC-01")
-    assert ctrl_note.frontmatter["inherited_from"] == "GSA OCISO"
+    assert ctrl_note.frontmatter["inherited_provider"] == "GSA OCISO"
+    # core's wikilink field is never overwritten with a plain string
+    inherited = ctrl_note.frontmatter.get("inherited_from")
+    assert inherited is None or str(inherited).startswith("[[")
     assert "Designate an CISO to manage" in ctrl_note.body
     assert "GSA OCISO:\n> Policy is a common control." in ctrl_note.body
     assert "Paragraph one.\n\nParagraph two." in ctrl_note.body
@@ -230,4 +233,86 @@ def test_fill_docx_from_vault_roundtrips_multiline_and_origination(tmp_path):
     assert (
         _clean_multiline_cell(reloaded.rows[5].cells[1])
         == "cloud.gov:\nSee Part b\n\nData.gov: Local account checks."
+    )
+
+
+def test_ccc_inherited_line_keeps_core_origination_flags():
+    from compliance.lib.docx_customizer import _parse_origination_cell
+
+    rules = load_customizer_profile("gsa-sspp-2024-ccc-cloudgov")["cis_table_rules"][
+        "origination_patterns"
+    ]
+    text = (
+        "Control Origination:\n"
+        "\u2612 Inherited from the Common Control Catalog (CCC)\n"
+        "\u2610 Hybrid Control with GSA OCISO\n"
+        "\u2610 System Specific Control"
+    )
+    flags, _, _ = _parse_origination_cell(text, rules)
+    assert flags == ["inherited", "service-provider-corporate"]
+    flags, _, _ = _parse_origination_cell(
+        text, {**rules, "ccc_inherited_is_corporate": False}
+    )
+    assert flags == ["inherited"]
+
+
+def test_catalog_param_alignment_uses_real_catalog_ids_only_when_counts_match(
+    monkeypatch,
+):
+    from compliance.lib import docx_customizer as dc
+
+    monkeypatch.setattr(
+        dc,
+        "_control_statements",
+        lambda: {
+            "ac-1": [
+                "{{ insert: param, ac-1_prm_1 }} and {{ insert: param, ac-01_odp.03 }}"
+            ],
+            "ac-2": [
+                "{{ insert: param, ac-02_odp.01 }} {{ insert: param, ac-02_odp.02 }}"
+            ],
+        },
+    )
+    doc = docx.Document()
+    doc.add_paragraph("AC-1: Policy [alpha value] and [beta value]")
+    doc.add_paragraph("AC-2: Account [gamma value]")
+    out = dc._extract_custom_parameters(
+        doc, load_customizer_profile("gsa-sspp-2024-ccc-cloudgov")
+    )
+    assert [p.param_id for p in out["AC-01"]] == ["ac-1_prm_1", "ac-01_odp.03"]
+    # count mismatch (1 value, 2 placeholders): fall back to synthetic numbering
+    assert [p.param_id for p in out["AC-02"]] == ["ac-02_odp.01"]
+
+
+def test_contact_parties_are_people_not_organizations():
+    from compliance.lib.docx_customizer import _inject_contact_parties
+
+    doc = docx.Document()
+    tbl = doc.add_table(rows=5, cols=2)
+    for i, (k, v) in enumerate(
+        [
+            ("Name", "Pat Example"),
+            ("Title", "System Owner"),
+            ("Address", "n/a"),
+            ("Phone Number", "(555) 010-0000"),
+            ("Email Address", "pat@example.com"),
+        ]
+    ):
+        tbl.rows[i].cells[0].text = k
+        tbl.rows[i].cells[1].text = v
+    meta: dict = {}
+    profile = load_customizer_profile("gsa-sspp-2024-ccc-cloudgov")
+    _inject_contact_parties(meta, [tbl], profile)
+    assert meta["parties"][0]["type"] == "person"
+
+    ssp = {
+        "system-security-plan": {
+            "metadata": {"title": "t", **meta},
+            "system-characteristics": {"system-name": "S"},
+            "control-implementation": {"implemented-requirements": []},
+        }
+    }
+    notes = build_vault(ssp, plan_id="p")
+    assert not [n for n in notes if n.frontmatter.get("name") == "Pat Example"], (
+        "a person party must not become an Organization note"
     )
