@@ -31,3 +31,7 @@ this deed makes no warranties about the work, and disclaims liability for
 all uses of the work, to the fullest extent permitted by applicable law.
 When using or citing the work, you should not imply endorsement by the
 author or the affirmer.
+
+The verbatim CC0 1.0 Universal legal code is in [`LICENSE`](LICENSE), which is the file
+GitHub and license scanners read. This file keeps the U.S. Government
+public-domain notice.
