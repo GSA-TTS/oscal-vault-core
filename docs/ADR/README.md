@@ -57,3 +57,4 @@ Proposed tooling record: [ADR-031](ADR-031-pinned-tooling-and-actions-boundaries
 | ADR-038 | [Dependency-Free DFD Diagram Rendering](ADR-038-dependency-free-dfd-diagrams.md) | Proposed | 2026-11-25 |
 | ADR-039 | [FedRAMP 20x Class A Certification Package Readiness](ADR-039-fedramp-20x-class-a-package.md) | Proposed | 2026-12-03 |
 | ADR-040 | [Shared Contract Validator for POA&M Governance Documentation Suites](ADR-040-poam-governance-doc-contract-validator.md) | Proposed | 2026-12-11 |
+| ADR-042 | [Read-Only DOCX Review Intake](ADR-042-read-only-docx-review-intake.md) | Proposed | 2026-12-11 |
