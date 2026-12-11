@@ -33,7 +33,7 @@ def test_lock_contains_only_safe_security_floor_versions():
     lock = (ROOT / "uv.lock").read_text(encoding="utf-8")
 
     assert 'name = "filelock"\nversion = "3.20.3"' not in lock
-    assert 'name = "filelock"\nversion = "4.2.7"' in lock
+    assert 'name = "filelock"\nversion = "4.3.0"' in lock
     assert 'name = "urllib3"\nversion = "2.8.0"' in lock
     assert 'name = "pillow"\nversion = "13.0.0"' in lock
     assert 'name = "unstructured"' not in lock
