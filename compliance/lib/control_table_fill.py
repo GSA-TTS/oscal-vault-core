@@ -458,9 +458,16 @@ def _fill_narrative(
             )
 
     if remaining_text and anchor.blank_answer_cell is not None:
+        unique_remaining: list[str] = []
+        seen_norms: set[str] = set()
+        for item in remaining_text:
+            norm_item = _norm_text(item)
+            if norm_item and norm_item not in seen_norms:
+                seen_norms.add(norm_item)
+                unique_remaining.append(item)
         _write_into_slot(
             anchor.blank_answer_cell,
-            "; ".join(remaining_text),
+            "; ".join(unique_remaining or remaining_text),
             existing_table_text=_table_non_instruction_text(anchor),
         )
         for result in results:

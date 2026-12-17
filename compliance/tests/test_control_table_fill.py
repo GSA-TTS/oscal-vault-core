@@ -1054,3 +1054,39 @@ def test_unchanged_part_cell_preserves_numbering_and_untouched_sdt_wrappers(tmp_
     assert reloaded_part_a.find(qn("w:pPr") + "/" + qn("w:numPr")) is not None
     reloaded_unchecked = reloaded.tables[0].rows[1].cells[0].paragraphs[2]._p
     assert reloaded_unchecked.find(qn("w:sdt")) is not None
+
+
+def test_unmatched_sibling_parts_with_identical_text_are_deduplicated_in_blank_slot(
+    tmp_path,
+):
+    doc = docx.Document()
+    _add_cis_table(doc, "PL-04(01)", with_parts=False)
+    control = CanonicalControl.from_raw(
+        "pl-4.1",
+        raw_status="implemented",
+        raw_origination=["inherited"],
+        statement_ids=["pl-4.1_smt.a", "pl-4.1_smt.b", "pl-4.1_smt.c"],
+    )
+    shared = (
+        "Rules of behavior include restrictions on social media; "
+        "guidance on public websites; and external identifiers."
+    )
+    out = tmp_path / "filled.docx"
+    result = fill_control_tables(
+        doc,
+        [control],
+        out,
+        statement_text_by_control={
+            "pl-4.1": {
+                "pl-4.1_smt.a": shared,
+                "pl-4.1_smt.b": shared,
+                "pl-4.1_smt.c": shared,
+            }
+        },
+    )
+    assert all(
+        s["placement"] == "blank-answer" and s["written"]
+        for s in result.control_results[0]["statements"]
+    )
+    cell_text = docx.Document(str(out)).tables[0].rows[4].cells[0].text
+    assert cell_text == shared
