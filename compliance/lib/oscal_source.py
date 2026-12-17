@@ -52,7 +52,23 @@ def _norm_prose(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", cleaned.lower())
 
 
-def _deduplicate_component_descriptions(components: list[dict[str, Any]]) -> list[str]:
+def _deduplicate_component_descriptions(
+    components: list[dict[str, Any]],
+    this_system_uuids: set[str] | None = None,
+) -> list[str]:
+    if this_system_uuids:
+        this_system_texts = [
+            str(component.get("description") or "").strip()
+            for component in components
+            if str(component.get("component-uuid") or "") in this_system_uuids
+            and str(component.get("description") or "").strip()
+        ]
+        if this_system_texts:
+            components = [
+                component
+                for component in components
+                if str(component.get("component-uuid") or "") in this_system_uuids
+            ]
     raw_texts = [
         str(component.get("description") or "").strip()
         for component in components
@@ -202,6 +218,11 @@ def statement_text_map_from_oscal_ssp(
     ``CanonicalControl``'s shape.
     """
     ssp = oscal_ssp.get("system-security-plan", oscal_ssp)
+    this_system_uuids = {
+        str(comp.get("uuid") or "")
+        for comp in (ssp.get("system-implementation") or {}).get("components", [])
+        if comp.get("uuid") and comp.get("type") == "this-system"
+    }
     requirements = (ssp.get("control-implementation") or {}).get(
         "implemented-requirements", []
     )
@@ -222,14 +243,16 @@ def statement_text_map_from_oscal_ssp(
                 text = "\n\n".join(
                     _strip_export_meta(component_text)
                     for component_text in _deduplicate_component_descriptions(
-                        statement.get("by-components", [])
+                        statement.get("by-components", []),
+                        this_system_uuids=this_system_uuids,
                     )
                 )
             stmts[statement_id] = text
         by_component_texts = [
             _strip_export_meta(text)
             for text in _deduplicate_component_descriptions(
-                req.get("by-components", [])
+                req.get("by-components", []),
+                this_system_uuids=this_system_uuids,
             )
         ]
         if by_component_texts and stmts:

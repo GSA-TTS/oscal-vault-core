@@ -243,3 +243,60 @@ def test_inline_part_labels_in_by_components_do_not_duplicate_first_statement():
     assert result["ac-2.1_stmt.a"].count("Synthetic federated identity narrative.") == 1
     assert "Synthetic role review narrative." not in result["ac-2.1_stmt.a"]
     assert result["ac-2.1_stmt.b"].count("Synthetic role review narrative.") == 1
+
+
+def test_statement_text_map_prefers_populated_this_system_over_inherited_service():
+    ssp = {
+        "system-security-plan": {
+            "system-implementation": {
+                "components": [
+                    {
+                        "uuid": "c-ccc",
+                        "title": "Common Controls",
+                        "type": "service",
+                    },
+                    {"uuid": "c-self", "title": "This System", "type": "this-system"},
+                ]
+            },
+            "control-implementation": {
+                "implemented-requirements": [
+                    {
+                        "control-id": "sa-1",
+                        "statements": [
+                            {
+                                "statement-id": "sa-1_smt.a",
+                                "by-components": [
+                                    {
+                                        "component-uuid": "c-ccc",
+                                        "description": "1. Directives website.\n2. Procedural Guides website.",
+                                    },
+                                    {
+                                        "component-uuid": "c-self",
+                                        "description": "Directives Library website. Procedural Guides website.",
+                                    },
+                                ],
+                            },
+                            {
+                                "statement-id": "sa-1_smt.b",
+                                "by-components": [
+                                    {
+                                        "component-uuid": "c-ccc",
+                                        "description": "Inherited-only narrative.",
+                                    },
+                                    {
+                                        "component-uuid": "c-self",
+                                        "description": "",
+                                    },
+                                ],
+                            },
+                        ],
+                    }
+                ]
+            },
+        }
+    }
+    result = statement_text_map_from_oscal_ssp(ssp)["sa-1"]
+    assert result["sa-1_smt.a"] == (
+        "Directives Library website. Procedural Guides website."
+    )
+    assert result["sa-1_smt.b"] == "Inherited-only narrative."
