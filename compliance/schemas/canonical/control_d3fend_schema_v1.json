@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Canonical SP 800-53 Rev. 5 D3FEND reference annotations",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "catalog", "purpose", "source", "controls"],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "catalog": { "const": "NIST SP 800-53 Rev. 5 / D3FEND annotations" },
+    "purpose": { "const": "reference-only; not implementation evidence or control approval" },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["filename", "sha256", "csv_sha256", "worksheet", "redactions", "excluded_worksheets"],
+      "properties": {
+        "filename": { "type": "string", "pattern": "^[^/\\\\]+\\.xlsx$" },
+        "sha256": { "$ref": "#/$defs/hash" },
+        "csv_sha256": { "$ref": "#/$defs/hash" },
+        "worksheet": { "const": "SP 800-53 Revision 5--d3fend" },
+        "excluded_worksheets": { "const": ["dashboard views", "types"] },
+        "redactions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["row", "column", "count", "kind"],
+            "properties": {
+              "row": { "type": "integer", "minimum": 2 },
+              "column": {
+                "enum": [
+                  "Control Identifier",
+                  "Control (or Control Enhancement) Name",
+                  "Type",
+                  "Relation",
+                  "D3FEND Techniques",
+                  "Notes",
+                  "Proposed new tech",
+                  "Discussion",
+                  "Related Controls"
+                ]
+              },
+              "count": { "type": "integer", "minimum": 1 },
+              "kind": { "enum": ["url", "email"] }
+            }
+          }
+        }
+      }
+    },
+    "controls": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/control" } }
+  },
+  "$defs": {
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "family",
+        "enhancement",
+        "name",
+        "type",
+        "relation",
+        "mapping_status",
+        "techniques",
+        "related_controls_status",
+        "related_controls",
+        "source_row",
+        "raw"
+      ],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z]{2}-[1-9][0-9]*(\\.[1-9][0-9]*)?$" },
+        "family": { "type": "string", "pattern": "^[a-z]{2}$" },
+        "enhancement": { "type": ["integer", "null"], "minimum": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "type": { "enum": [null, "policy", "technical"] },
+        "relation": { "enum": [null, "broader", "narrower", "exactly", "same"] },
+        "mapping_status": { "enum": ["unspecified", "not-applicable", "mapped"] },
+        "techniques": { "type": "array", "items": { "type": "string", "pattern": "^D3-[A-Z0-9]+$" } },
+        "related_controls_status": { "enum": ["unspecified", "none", "listed"] },
+        "related_controls": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[A-Z]{2}-[1-9][0-9]*(\\([1-9][0-9]*\\))?$" }
+        },
+        "source_row": { "type": "integer", "minimum": 2 },
+        "raw": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "identifier",
+            "name",
+            "type",
+            "relation",
+            "techniques",
+            "notes",
+            "proposed_technique",
+            "discussion",
+            "related_controls"
+          ],
+          "properties": {
+            "identifier": { "type": "string" },
+            "name": { "type": "string" },
+            "type": { "type": "string" },
+            "relation": { "type": "string" },
+            "techniques": { "type": "string" },
+            "notes": { "type": "string" },
+            "proposed_technique": { "type": "string" },
+            "discussion": { "type": "string" },
+            "related_controls": { "type": "string" }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "mapping_status": { "const": "mapped" } } },
+          "then": { "properties": { "techniques": { "minItems": 1 } } },
+          "else": { "properties": { "techniques": { "maxItems": 0 } } }
+        },
+        {
+          "if": { "properties": { "related_controls_status": { "const": "listed" } } },
+          "then": { "properties": { "related_controls": { "minItems": 1 } } },
+          "else": { "properties": { "related_controls": { "maxItems": 0 } } }
+        }
+      ]
+    }
+  }
+}
