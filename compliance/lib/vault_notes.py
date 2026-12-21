@@ -82,13 +82,40 @@ class OriginationMap:
             default=data.get("default", {}) or {},
         )
 
+    def resolve_all(self, values: Iterable[str] | None) -> list[str]:
+        """Return deduplicated normalized origination targets for all raw values."""
+        raw = [str(v).strip() for v in (values or []) if v and str(v).strip()]
+        if not raw:
+            return [self.default.get("target", "system-specific")]
+        targets: list[str] = []
+        for item in raw:
+            entry = self.mapping.get(item, {}) or {}
+            target = entry.get("target", item)
+            if target and target not in targets:
+                targets.append(target)
+        return targets or [self.default.get("target", "system-specific")]
+
     def lookup(self, values: Iterable[str] | None) -> tuple[str, str | None, list[str]]:
-        raw = [v for v in (values or []) if v]
+        raw = [str(v).strip() for v in (values or []) if v and str(v).strip()]
         if not raw:
             return (
                 self.default.get("target", "system-specific"),
                 self.default.get("remark"),
                 [],
+            )
+        targets = self.resolve_all(raw)
+        has_inherited = any(
+            t in {"inherited", "customer-configured", "platform-inherited"}
+            for t in targets
+        )
+        has_tenant = any(t in {"system-specific", "shared"} for t in targets)
+        if has_inherited and has_tenant and "shared" in self.mapping:
+            entry = self.mapping.get("shared", {}) or {}
+            return (
+                entry.get("target", "shared"),
+                entry.get("remark")
+                or "Composite origination combines inherited and system-specific responsibilities.",
+                raw,
             )
         for candidate in self.precedence:
             if candidate in raw:
@@ -378,7 +405,12 @@ def parse_org_parties(vault_system_dir: str) -> list[OrgParty]:
         front, _ = split_frontmatter(text)
         if front.get("note_type") != "organization":
             continue
-        name = (front.get("name") or "").strip()
+        name = (
+            front.get("name")
+            or front.get("organization_name")
+            or front.get("title")
+            or ""
+        ).strip()
         if not name:
             continue
         role = (front.get("role") or "").strip()

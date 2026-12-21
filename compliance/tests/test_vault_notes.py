@@ -119,6 +119,44 @@ def test_org_parties_get_a_contact_type_and_skip_other_notes(tmp_path):
     assert (party.name, party.contact_type) == ("Example Org", "Security")
 
 
+def test_org_parties_accept_organization_name_and_title_fallbacks(tmp_path):
+    orgs = tmp_path / "Organizations"
+    orgs.mkdir()
+    (orgs / "org1.md").write_text(
+        "---\nnote_type: organization\norganization_name: Agency Security Office\nrole: Authorizing Official\n---\n",
+        encoding="utf-8",
+    )
+    (orgs / "org2.md").write_text(
+        "---\nnote_type: organization\ntitle: Cloud Provider Team\nrole: cloud-service-provider\n---\n",
+        encoding="utf-8",
+    )
+    parties = parse_org_parties(str(tmp_path))
+    assert [(p.name, p.contact_type) for p in parties] == [
+        ("Agency Security Office", "Security"),
+        ("Cloud Provider Team", "Sales"),
+    ]
+
+
+def test_multi_origination_resolves_all_and_synthesizes_shared_when_mixed():
+    orig = OriginationMap(
+        {
+            "service-provider-system": {"target": "inherited"},
+            "system-specific": {"target": "system-specific"},
+            "shared": {"target": "shared", "remark": "Shared responsibility."},
+        },
+        ["service-provider-system", "system-specific"],
+        {"target": "system-specific"},
+    )
+    assert orig.resolve_all(["service-provider-system", "system-specific"]) == [
+        "inherited",
+        "system-specific",
+    ]
+    target, remark, raw = orig.lookup(["service-provider-system", "system-specific"])
+    assert target == "shared"
+    assert remark == "Shared responsibility."
+    assert raw == ["service-provider-system", "system-specific"]
+
+
 def test_mappings_fall_back_to_the_cores_tables_and_a_local_copy_overrides_them(
     tmp_path,
 ):
